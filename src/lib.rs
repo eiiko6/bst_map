@@ -4,26 +4,29 @@ extern crate alloc;
 use alloc::boxed::Box;
 use core::{cmp::max, fmt};
 
-/// A binary search tree (BST) data structure.
-pub enum BST<T> {
+type Branch<K, V> = Box<BSTMap<K, V>>;
+
+/// A binary-search-tree-based map (BSTMap) data structure.
+pub enum BSTMap<K, V> {
     /// Represents an empty tree.
     Empty,
-    /// Represents a BST node containing a value and optional left and right subtrees.
+    /// Represents a BSTMap node containing a key, value and optional left and right subtrees.
     Node {
-        left: Box<BST<T>>,
-        value: T,
-        right: Box<BST<T>>,
+        left: Branch<K, V>,
+        key: K,
+        value: V,
+        right: Branch<K, V>,
         depth: usize,
     },
 }
 
-impl<T> Default for BST<T> {
+impl<K, V> Default for BSTMap<K, V> {
     fn default() -> Self {
         Self::Empty
     }
 }
 
-impl<T> BST<T> {
+impl<K, V> BSTMap<K, V> {
     /// Creates an empty binary search tree.
     pub fn new() -> Self {
         Self::default()
@@ -34,9 +37,9 @@ impl<T> BST<T> {
     /// # Examples
     ///
     /// ```
-    /// use bst::BST;
+    /// use bst_map::BSTMap;
     ///
-    /// let tree: BST<i32> = BST::new();
+    /// let tree: BSTMap<i32, String> = BSTMap::new();
     /// assert!(tree.is_empty());
     /// ```
     pub fn is_empty(&self) -> bool {
@@ -48,10 +51,10 @@ impl<T> BST<T> {
     /// # Examples
     ///
     /// ```
-    /// use bst::BST;
+    /// use bst_map::BSTMap;
     ///
-    /// let mut tree = BST::new();
-    /// tree.insert(1);
+    /// let mut tree = BSTMap::new();
+    /// tree.insert(1, 1);
     /// tree.clear();
     /// assert!(tree.is_empty());
     /// ```
@@ -64,14 +67,14 @@ impl<T> BST<T> {
     /// # Examples
     ///
     /// ```
-    /// use bst::BST;
+    /// use bst_map::BSTMap;
     ///
-    /// let mut tree = BST::new();
-    /// assert!(tree.root_value().is_none());
-    /// tree.insert(10);
-    /// assert_eq!(tree.root_value(), Some(&10));
+    /// let mut tree = BSTMap::new();
+    /// assert!(tree.root_val().is_none());
+    /// tree.insert(10, 10);
+    /// assert_eq!(tree.root_val(), Some(&10));
     /// ```
-    pub fn root_value(&self) -> Option<&T> {
+    pub fn root_val(&self) -> Option<&V> {
         match self {
             Self::Empty => None,
             Self::Node { value, .. } => Some(value),
@@ -83,12 +86,12 @@ impl<T> BST<T> {
     /// # Examples
     ///
     /// ```
-    /// use bst::BST;
+    /// use bst_map::BSTMap;
     ///
-    /// let mut tree = BST::new();
+    /// let mut tree = BSTMap::new();
     /// assert_eq!(tree.count_nodes(), 0);
-    /// tree.insert(1);
-    /// tree.insert(2);
+    /// tree.insert(1, 1);
+    /// tree.insert(2, 2);
     /// assert_eq!(tree.count_nodes(), 2);
     /// ```
     pub fn count_nodes(&self) -> usize {
@@ -107,43 +110,44 @@ impl<T> BST<T> {
     /// # Examples
     ///
     /// ```
-    /// use bst::BST;
+    /// use bst_map::BSTMap;
     ///
-    /// let mut tree = BST::new();
+    /// let mut tree = BSTMap::new();
     /// assert_eq!(tree.depth(), 0);
-    /// tree.insert(1);
+    /// tree.insert(1, 1);
     /// assert_eq!(tree.depth(), 1);
-    /// tree.insert(2);
+    /// tree.insert(2, 2);
     /// assert_eq!(tree.depth(), 2);
     /// ```
     pub fn depth(&self) -> usize {
         match self {
             Self::Empty => 0,
             Self::Node { depth, .. } => *depth,
+            // Self::Node { left, right, .. } => 1 + core::cmp::max(left.depth(), right.depth()),
         }
     }
 
-    // /// Inserts a value into the tree without balancing.
+    // /// Inserts a key into the tree without balancing.
     // ///
-    // /// If the value already exists, it will not be inserted again.
-    // fn insert_unbalanced(&mut self, val: T) -> &mut Self
+    // /// If the key already exists, it will not be inserted again.
+    // fn insert_unbalanced(&mut self, val: K) -> &mut Self
     // where
-    //     T: PartialEq + Ord,
+    //     K: PartialEq + Ord,
     // {
     //     match self {
     //         Self::Empty => {
     //             *self = Self::Node {
     //                 left: Box::new(Self::Empty),
-    //                 value: val,
+    //                 key: val,
     //                 right: Box::new(Self::Empty),
     //             };
     //             return self;
     //         }
-    //         Self::Node { left, value, right } => {
-    //             if *value == val {
+    //         Self::Node { left, key, right } => {
+    //             if *key == val {
     //                 return self;
     //             }
-    //             if val < *value {
+    //             if val < *key {
     //                 left.insert_unbalanced(val);
     //                 return self;
     //             } else {
@@ -154,61 +158,62 @@ impl<T> BST<T> {
     //     }
     // }
 
-    /// Searches for a value in the tree.
+    /// Searches for a key in the tree.
     ///
     /// Returns a reference to the found value, or [`None`] if it doesn't exist.
     ///
     /// # Examples
     ///
     /// ```
-    /// use bst::BST;
+    /// use bst_map::BSTMap;
     ///
-    /// let mut tree = BST::new();
-    /// tree.insert(5);
-    /// tree.insert(3);
-    /// assert_eq!(tree.find(&3).unwrap().root_value(), Some(&3));
+    /// let mut tree = BSTMap::new();
+    /// tree.insert(5, 5);
+    /// tree.insert(3, 3);
+    /// assert_eq!(tree.find(&3), Some(&3));
     /// assert!(tree.find(&999).is_none());
     /// ```
-    pub fn find(&self, val: &T) -> Option<&Self>
+    pub fn find(&self, key: &K) -> Option<&V>
     where
-        T: PartialEq + Ord,
+        K: PartialEq + Ord,
     {
         match self {
             Self::Empty => None,
             Self::Node {
                 left,
+                key: k,
                 value,
                 right,
-                depth: _,
+                ..
             } => {
-                if value == val {
-                    return Some(self);
-                } else if val < value {
-                    return left.find(val);
+                if k == key {
+                    return Some(&value);
+                } else if key < k {
+                    return left.find(key);
                 } else {
-                    right.find(val)
+                    right.find(key)
                 }
             }
         }
     }
 
-    /// Checks if a value exists in the tree.
+    /// Checks if a key exists in the tree.
     ///
     /// # Examples
     ///
     /// ```
-    /// use bst::BST;
+    /// use bst_map::BSTMap;
     ///
-    /// let mut tree = BST::new();
-    /// tree.insert(5);
+    /// let mut tree = BSTMap::new();
+    /// tree.insert(5, 5);
     /// assert!(tree.contains(&5));
     /// assert!(!tree.contains(&10));
     /// ```
-    pub fn contains(&self, val: &T) -> bool
+    pub fn contains(&self, key: &K) -> bool
     where
-        T: PartialEq + Ord,
+        K: PartialEq + Ord,
     {
-        self.find(val).is_some()
+        self.find(key).is_some()
     }
 
     /// Helper function to get a reference to the left subtree of a node
@@ -233,9 +238,9 @@ impl<T> BST<T> {
     #[cfg(test)]
     fn left_end(&self) -> Option<&Self> {
         match self {
-            BST::Node { left, .. } if !left.is_empty() => left.left_end(),
-            BST::Node { .. } => Some(self),
-            BST::Empty => None,
+            BSTMap::Node { left, .. } if !left.is_empty() => left.left_end(),
+            BSTMap::Node { .. } => Some(self),
+            BSTMap::Empty => None,
         }
     }
 
@@ -243,9 +248,9 @@ impl<T> BST<T> {
     #[cfg(test)]
     fn right_end(&self) -> Option<&Self> {
         match self {
-            BST::Node { right, .. } if !right.is_empty() => right.right_end(),
-            BST::Node { .. } => Some(self),
-            BST::Empty => None,
+            BSTMap::Node { right, .. } if !right.is_empty() => right.right_end(),
+            BSTMap::Node { .. } => Some(self),
+            BSTMap::Empty => None,
         }
     }
 
@@ -275,13 +280,14 @@ impl<T> BST<T> {
 
     /// Helper function to rotate the tree left.
     fn rotate_left(&mut self) {
-        let (value, depth, left, right) = match core::mem::take(self) {
+        let (key, value, depth, left, right) = match core::mem::take(self) {
             Self::Node {
-                value,
+                key,
                 depth,
+                value,
                 left,
                 right,
-            } => (value, depth, left, right),
+            } => (key, value, depth, left, right),
             other => {
                 *self = other;
                 return;
@@ -290,12 +296,14 @@ impl<T> BST<T> {
 
         match *right {
             Self::Node {
+                key: r_key,
                 value: r_value,
                 left: r_left,
                 right: r_right,
-                depth: _,
+                ..
             } => {
                 let mut new_left = Self::Node {
+                    key,
                     value,
                     left,
                     right: r_left,
@@ -304,6 +312,7 @@ impl<T> BST<T> {
                 new_left.update_depth();
 
                 *self = Self::Node {
+                    key: r_key,
                     value: r_value,
                     left: Box::new(new_left),
                     right: r_right,
@@ -314,6 +323,7 @@ impl<T> BST<T> {
             Self::Empty => {
                 // Cannot rotate, put back
                 *self = Self::Node {
+                    key,
                     value,
                     left,
                     right,
@@ -325,13 +335,14 @@ impl<T> BST<T> {
 
     /// Helper function to rotate the tree right.
     fn rotate_right(&mut self) {
-        let (value, depth, right, left) = match core::mem::take(self) {
+        let (key, value, depth, right, left) = match core::mem::take(self) {
             Self::Node {
+                key,
                 value,
                 depth,
                 left,
                 right,
-            } => (value, depth, right, left),
+            } => (key, value, depth, right, left),
             other => {
                 *self = other;
                 return;
@@ -340,12 +351,14 @@ impl<T> BST<T> {
 
         match *left {
             Self::Node {
+                key: l_key,
                 value: l_value,
                 left: l_left,
                 right: l_right,
-                depth: _,
+                ..
             } => {
                 let mut new_right = Self::Node {
+                    key,
                     value,
                     left: l_right,
                     right,
@@ -354,6 +367,7 @@ impl<T> BST<T> {
                 new_right.update_depth();
 
                 *self = Self::Node {
+                    key: l_key,
                     value: l_value,
                     left: l_left,
                     right: Box::new(new_right),
@@ -364,6 +378,7 @@ impl<T> BST<T> {
             Self::Empty => {
                 // Cannot rotate, put back
                 *self = Self::Node {
+                    key,
                     value,
                     left,
                     right,
@@ -399,8 +414,7 @@ impl<T> BST<T> {
         }
     }
 
-    /// Rebalances the whole tree after it has a `|balance_factor|` of 1 or more.
-    // FIX: slower than it needs to be: height/depth should be stored or something
+    /// Rebalances the whole tree after it has a `abs(balance_factor)` of 1 or more.
     fn rebalance(&mut self) {
         loop {
             let bf = self.balance_factor();
@@ -432,49 +446,55 @@ impl<T> BST<T> {
         }
     }
 
-    /// Inserts a value into the tree, rebalancing it right away.
+    /// Inserts a key into the tree, rebalancing it right away.
     ///
-    /// If the value already exists, it will not be inserted again.
+    /// If the key already exists, it will not be inserted again.
+    ///
+    /// TODO: replace value instead of ignoring on duplicate
     ///
     /// # Examples
     ///
     /// ```
-    /// use bst::BST;
+    /// use bst_map::BSTMap;
     ///
-    /// let mut tree = BST::new();
-    /// tree.insert(5);
-    /// tree.insert(3);
-    /// tree.insert(7);
+    /// let mut tree = BSTMap::new();
+    /// tree.insert(5, 5);
+    /// tree.insert(3, 3);
+    /// tree.insert(7, 7);
     /// assert!(tree.contains(&5));
     /// assert!(tree.contains(&3));
     /// assert!(tree.contains(&7));
     /// ```
-    pub fn insert(&mut self, val: T)
+    pub fn insert(&mut self, key: K, val: V)
     where
-        T: Ord,
+        K: Ord,
     {
         match self {
             Self::Empty => {
                 *self = Self::Node {
                     left: Box::new(Self::Empty),
+                    key: key,
                     value: val,
                     right: Box::new(Self::Empty),
                     depth: 1,
                 };
             }
             Self::Node {
-                left, value, right, ..
+                left,
+                key: k,
+                right,
+                ..
             } => {
-                if *value == val {
+                if *k == key {
                     return;
                 }
-                if val < *value {
-                    left.insert(val);
+                if key < *k {
+                    left.insert(key, val);
                     self.update_depth();
                     self.rebalance();
                     return;
                 } else {
-                    right.insert(val);
+                    right.insert(key, val);
                     self.update_depth();
                     self.rebalance();
                     return;
@@ -486,23 +506,29 @@ impl<T> BST<T> {
         self.rebalance();
     }
 
-    /// Helper function to take ownership of the largest value in the tree.
-    fn take_max(&mut self) -> Option<T> {
+    /// Helper function to take ownership of the largest key and value in the tree.
+    ///
+    /// Returns the Key and Value of the right-most node, and replaces that node
+    /// with its left child.
+    fn take_max(&mut self) -> Option<(K, V)> {
         match self {
             Self::Empty => None,
             Self::Node { right, .. } if !right.is_empty() => {
-                let val = right.take_max();
+                let pair = right.take_max();
                 self.update_depth();
                 self.rebalance();
-                val
+                pair
             }
             // This node is the max
             Self::Node { .. } => {
                 let old_self = core::mem::take(self);
-                if let Self::Node { value, left, .. } = old_self {
+                if let Self::Node {
+                    key, value, left, ..
+                } = old_self
+                {
                     // Replace this node with its left child
                     *self = *left;
-                    Some(value)
+                    Some((key, value))
                 } else {
                     unreachable!()
                 }
@@ -510,17 +536,17 @@ impl<T> BST<T> {
         }
     }
 
-    /// Remove a value from the tree.
+    /// Remove a key from the tree.
     ///
     /// # Examples
     ///
     /// ```
-    /// use bst::BST;
+    /// use bst_map::BSTMap;
     ///
-    /// let mut tree = BST::new();
-    /// tree.insert(5);
-    /// tree.insert(3);
-    /// tree.insert(7);
+    /// let mut tree = BSTMap::new();
+    /// tree.insert(5, 5);
+    /// tree.insert(3, 5);
+    /// tree.insert(7, 7);
     /// tree.remove(&5);
     /// assert!(!tree.contains(&5));
     /// tree.remove(&7);
@@ -528,54 +554,59 @@ impl<T> BST<T> {
     /// tree.remove(&3);
     /// assert!(!tree.contains(&3));
     /// ```
-    pub fn remove(&mut self, val: &T)
+    pub fn remove(&mut self, key: &K)
     where
-        T: Ord,
+        K: Ord,
     {
         match self {
             Self::Empty => return,
             Self::Node {
-                left, value, right, ..
+                left,
+                key: k,
+                value,
+                right,
+                ..
             } => {
-                if *val < *value {
-                    left.remove(val);
-                } else if *val > *value {
-                    right.remove(val);
+                if *key < *k {
+                    left.remove(key);
+                } else if *key > *k {
+                    right.remove(key);
                 } else {
-                    // Node found
                     if left.is_empty() {
                         *self = *core::mem::take(right);
                     } else if right.is_empty() {
                         *self = *core::mem::take(left);
                     } else {
-                        // Two children
-                        if let Some(max) = left.take_max() {
-                            *value = max;
+                        if let Some((m_k, m_val)) = left.take_max() {
+                            *k = m_k;
+                            *value = m_val;
                         }
                     }
                 }
             }
         }
-
         self.update_depth();
         self.rebalance();
     }
 }
 
-impl<T> Clone for BST<T>
+impl<K, V> Clone for BSTMap<K, V>
 where
-    T: Clone,
+    K: Clone,
+    V: Clone,
 {
     fn clone(&self) -> Self {
         match self {
             Self::Empty => Self::Empty,
             Self::Node {
                 left,
+                key,
                 value,
                 right,
                 depth,
             } => Self::Node {
                 left: left.clone(),
+                key: key.clone(),
                 value: value.clone(),
                 right: right.clone(),
                 depth: *depth,
@@ -584,9 +615,9 @@ where
     }
 }
 
-impl<T> PartialEq for BST<T>
+impl<K, V> PartialEq for BSTMap<K, V>
 where
-    T: PartialEq,
+    K: PartialEq,
 {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
@@ -594,13 +625,13 @@ where
             (
                 Self::Node {
                     left: l1,
-                    value: v1,
+                    key: v1,
                     right: r1,
                     ..
                 },
                 Self::Node {
                     left: l2,
-                    value: v2,
+                    key: v2,
                     right: r2,
                     ..
                 },
@@ -610,20 +641,22 @@ where
     }
 }
 
-impl<T> fmt::Debug for BST<T>
+impl<K, V> fmt::Debug for BSTMap<K, V>
 where
-    T: fmt::Debug,
+    K: fmt::Debug,
+    V: fmt::Debug,
 {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        fn fmt_node<T: fmt::Debug>(
-            node: &BST<T>,
+        fn fmt_node<K: fmt::Debug, V: fmt::Debug>(
+            node: &BSTMap<K, V>,
             f: &mut fmt::Formatter,
             depth: usize,
         ) -> fmt::Result {
             match node {
-                BST::Empty => Ok(()),
-                BST::Node {
+                BSTMap::Empty => Ok(()),
+                BSTMap::Node {
                     left,
+                    key,
                     value,
                     right,
                     depth: node_depth,
@@ -634,8 +667,7 @@ where
                         write!(f, "---")?;
                     }
 
-                    // Display value and the cached depth [H:x]
-                    writeln!(f, "{:?} [{}]", value, node_depth)?;
+                    writeln!(f, "{:?} [{:?}] (d:{})", key, value, node_depth)?;
 
                     fmt_node(left, f, node_depth + 1)?;
                     Ok(())
